@@ -1,0 +1,55 @@
+# Journal des décisions
+
+Chaque décision structurante du projet, avec sa justification et sa source.
+
+---
+
+## D-01 — Clé unique d'un compte : `account_id = "<bank_id>_<account>"`
+
+- **Date :** 2026-12-10 · **US :** US-01 → appliquée en US-02, US-03
+- **Constat :** un même numéro de compte existe dans plusieurs banques (8 cas). Le numéro seul n'est pas unique.
+- **Décision :** `account_id` = code banque (entier) + `_` + numéro de compte, ex. `10_8000EBD30`.
+- **Source :** `notebooks/01_eda.ipynb`, §3.
+
+## D-02 — Code banque converti en entier
+
+- **Date :** 2026-12-10 · **US :** US-01 → US-02
+- **Constat :** 58 banques apparaissent avec des zéros en tête différents (`012` / `0012`). `HI-Small_accounts.csv` utilise des entiers, et les 515 088 comptes des transactions y sont tous retrouvés après conversion.
+- **Décision :** `from_bank` / `to_bank` → `UInt32`. Garder le texte couperait ces banques en deux (filtre « banque » faux, BF10).
+- **Source :** `notebooks/01_eda.ipynb`, §3.1 et §4.
+
+## D-03 — Self-loops exclus du graphe
+
+- **Date :** 2026-12-10 · **US :** US-01 → US-03 à US-06
+- **Constat :** 591 212 virements A → A (11,6 %), surtout `Reinvestment`, dont 11 seulement sont du blanchiment.
+- **Décision :** exclus des relations `TRANSFERS` et des règles Cypher (ils créeraient de faux cycles). Conservés comme statistique du compte (US-12). Les comptes qui n'ont que des self-loops ne sont pas chargés (nœuds isolés).
+
+## D-04 — Conversion des montants en USD
+
+- **Date :** 2026-12-10 · **US :** US-01 → US-02
+- **Constat :** 15 devises. Les virements entre une devise et l'USD révèlent un taux **fixe** par devise (variation < 2 % hors arrondis ; Bitcoin bruité par l'arrondi de très petits montants mais médiane journalière stable ≈ 11 870 $).
+- **Décision :** `amount_usd = amount_paid × taux_médian[payment_currency]`, taux estimés **sur le Train uniquement**.
+
+## D-05 — Séparation chronologique Train / Test
+
+- **Date :** 2026-12-10 · **US :** US-01 → US-02, US-07, US-12, US-13
+- **Constat :** du 01/09 au 10/09, activité normale (~0,1 % de blanchiment). À partir du 11/09, il ne reste que quelques centaines de virements dont 57 à 73 % de blanchiment : artefact du simulateur qui termine les schémas en cours.
+- **Décision :**
+
+  | Jeu | Période (UTC) | Transactions | Comptes positifs |
+  |---|---|---|---|
+  | Train | 2022-09-01 00:00 → 2022-09-07 23:59 | ~3,73 M | 4 064 (0,79 %) |
+  | Validation (US-13) | dernier jour du Train : 2022-09-07 | — | — |
+  | Test | 2022-09-08 00:00 → 2022-09-10 23:59 | ~1,35 M | 2 134 (0,59 %) |
+  | Traîne | ≥ 2022-09-11 00:00 | 1 108 | exclue, analyse de sensibilité seulement |
+
+- **Coupure :** `2022-09-08 00:00 UTC`.
+- **Label par compte :** un compte est positif dans une période s'il participe (émetteur ou récepteur) à au moins une transaction `is_laundering = 1` de cette période.
+- **Anti-fuite :** features, taux de change et règles du Train calculés uniquement sur la période Train ; le label du Test n'est jamais vu pendant l'entraînement.
+- **Alternatives écartées :** 09-06 (Train trop petit) ; 09-09 (Test < 1 400 comptes positifs, métriques instables) ; coupure après le 10/09 (Test composé à ~50 % de positifs, métriques artificielles).
+
+## D-06 — Paramètres initiaux des règles Cypher
+
+- **Date :** 2026-12-10 · **US :** US-01 → US-04, US-05, US-06
+- **Constat (Patterns.txt) :** une fenêtre de 48 h ne contient entièrement que 11 à 23 % des tentatives Fan-out / Fan-in / Scatter-gather / Cycle, contre 98 à 100 % pour 96 h. Les cycles font de 2 à 12 comptes : 63 % ≤ 6, 80 % ≤ 8.
+- **Décision :** `$window_hours = 96`, `$max_hops = 6` par défaut. Passage à 8 si le temps mesuré avec `PROFILE` en US-05 reste raisonnable. Valeurs à confirmer sur le Train.
