@@ -53,3 +53,16 @@ Chaque décision structurante du projet, avec sa justification et sa source.
 - **Date :** 2026-12-10 · **US :** US-01 → US-04, US-05, US-06
 - **Constat (Patterns.txt) :** une fenêtre de 48 h ne contient entièrement que 11 à 23 % des tentatives Fan-out / Fan-in / Scatter-gather / Cycle, contre 98 à 100 % pour 96 h. Les cycles font de 2 à 12 comptes : 63 % ≤ 6, 80 % ≤ 8.
 - **Décision :** `$window_hours = 96`, `$max_hops = 6` par défaut. Passage à 8 si le temps mesuré avec `PROFILE` en US-05 reste raisonnable. Valeurs à confirmer sur le Train.
+
+## D-07 — Règles Fan-out / Fan-in : fenêtres glissantes par pas et seuils
+
+- **Date :** 2026-12-11 · **US :** US-04
+- **Méthode :** fenêtres de 96 h décalées de 48 h (*hopping windows*). Toute rafale de virements tenant en 48 h tombe entièrement dans une fenêtre, et chaque compte n'est parcouru qu'une fois : coût linéaire, même pour les comptes à 14 000 contreparties. Un calcul exact (fenêtre glissante) sur les Fan-out annotés manqués donne le même résultat.
+- **Seuils (calibrés sur le Train : meilleur F1, puis moins d'alertes) :**
+
+  | Règle | Seuil | Alertes Train | Précision | Rappel | F1 |
+  |---|---|---|---|---|---|
+  | Fan-out | ≥ 8 destinataires distincts en 96 h | 4 707 | 2,6 % | 3,0 % | 0,028 |
+  | Fan-in | ≥ 6 émetteurs distincts en 96 h | 4 310 | 7,1 % | 7,6 % | 0,073 |
+
+- **Limite constatée :** 25 % des Fan-out annotés n'ont que 1 à 2 destinataires et aucun n'a plus de 4 parmi ceux manqués : indétectables par une règle de degré sans alerter sur des comptes au comportement normal. Ce sera au ML avec graphe de les rattraper.
