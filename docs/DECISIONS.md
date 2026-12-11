@@ -90,3 +90,22 @@ Chaque décision structurante du projet, avec sa justification et sa source.
 
 - **Décision :** seuil **3**, meilleur F1. Deux intermédiaires est un comportement courant ; trois est déjà très rare et très suspect.
 - **Résultat Test :** 30 paires, 148 comptes signalés, 24 s.
+
+## D-10 — Baseline 1 : les 4 règles combinées (« au moins une règle »)
+
+- **Date :** 2026-12-11 · **US :** US-07
+- **Méthode :** chaque règle est notée sur le Test contre le label par compte (2 134 comptes positifs sur 361 433 actifs). Un compte signalé qui n'est pas actif dans le Test compte comme faux positif. Aucune requête Neo4j : on relit les résultats de `run_rules.py`.
+- **Résultats (Test) :**
+
+  | Méthode | Alertes | Précision | Rappel | F1 |
+  |---|---|---|---|---|
+  | Fan-out | 1 964 | 3,9 % | 3,6 % | 0,037 |
+  | Fan-in | 1 905 | 7,7 % | 6,9 % | 0,073 |
+  | Cycle | 1 992 | 8,0 % | 7,5 % | 0,077 |
+  | Scatter-gather | 148 | 63,5 % | 4,4 % | 0,082 |
+  | **Au moins une règle** | **5 648** | **7,4 %** | **19,6 %** | **0,107** |
+  | Au moins deux règles | 352 | 15,6 % | 2,6 % | 0,044 |
+
+- **Décision :** la Baseline 1 officielle est **« au moins une règle »** : meilleur F1 et meilleur rappel. Les règles se complètent, car elles trouvent des blanchisseurs différents.
+- **Stabilité :** les scores du Train sont proches (F1 combiné 0,097), donc les seuils ne sont pas sur-ajustés.
+- **Fichier :** `reports/baseline1_rules.csv`, référence de la comparaison finale (US-13).

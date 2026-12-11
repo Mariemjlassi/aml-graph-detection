@@ -222,3 +222,5 @@ data/
 *.csv
 mlruns/
 frontend/node_modules/
+# Small result tables (scores only, no raw data) are versioned
+!reports/*.csv
